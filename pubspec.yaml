@@ -1,14 +1,17 @@
 name: reels_app
-description: Reels maker
+description: Reels Studio
 publish_to: 'none'
 version: 1.0.0+1
+
 environment:
-  sdk: '>=3.0.0'
+  sdk: '>=3.0.0 <4.0.0'
+
 dependencies:
   flutter:
     sdk: flutter
-  file_picker: ^8.1.2
-flutter:
-  uses-material-design: true
+  file_picker: any
   video_player: ^2.9.2
   audio_waveforms: ^1.2.0
+
+flutter:
+  uses-material-design: true
