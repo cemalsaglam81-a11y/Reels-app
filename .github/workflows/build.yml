@@ -14,9 +14,8 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Create project if missing
-        run: |
-          if [ ! -f pubspec.yaml ]; then flutter create . --platforms=android --project-name reels_app; fi
+      - name: Create android folder
+        run: flutter create --platforms=android --project-name reels_app tmp_app && cp -r tmp_app/android android
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
