@@ -13,6 +13,8 @@ dependencies:
   video_player: ^2.9.2
   audio_waveforms: ^1.2.0
 
+dependency_overrides:
+  flutter_plugin_android_lifecycle: 2.0.28
+
 flutter:
   uses-material-design: true
-# v2
