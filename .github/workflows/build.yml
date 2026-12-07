@@ -15,7 +15,17 @@ jobs:
         with:
           channel: stable
       - name: Create android folder
-        run: flutter create --platforms=android --project-name reels_app tmp_app && cp -r tmp_app/android android
+        run: |
+          if [ ! -d android ]; then flutter create . --platforms=android --project-name reels_app; fi
+      - name: Raise compileSdk
+        run: |
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            if [ -f "$f" ]; then
+              sed -i -E 's/compileSdk(Version)?[ ]*=?[ ]*flutter\.compileSdkVersion/compileSdk = 36/' "$f"
+              sed -i -E 's/compileSdk(Version)?[ =]+[0-9]+/compileSdk = 36/' "$f"
+            fi
+          done
+          grep -n compileSdk android/app/build.gradle* || true
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
