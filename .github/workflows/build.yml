@@ -2,32 +2,38 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: '17'
+          distribution: zulu
+          java-version: "17"
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Create android folder
+
+      - name: Android klasörünü oluştur
+        run: flutter create --platforms=android .
+
+      - name: compileSdk 36 yap
         run: |
-          if [ ! -d android ]; then flutter create . --platforms=android --project-name reels_app; fi
-      - name: Raise compileSdk
-        run: |
-          for f in android/app/build.gradle android/app/build.gradle.kts; do
+          for f in android/app/build.gradle.kts android/app/build.gradle; do
             if [ -f "$f" ]; then
-              sed -i -E 's/compileSdk(Version)?[ ]*=?[ ]*flutter\.compileSdkVersion/compileSdk = 36/' "$f"
-              sed -i -E 's/compileSdk(Version)?[ =]+[0-9]+/compileSdk = 36/' "$f"
+              sed -i -E 's/^(\s*)compileSdk(Version)?\s*=?\s*.*/\1compileSdk = 36/' "$f"
+              grep -n "compileSdk" "$f"
             fi
           done
-          grep -n compileSdk android/app/build.gradle* || true
+
       - run: flutter pub get
+
       - run: flutter build apk --release
+
       - uses: actions/upload-artifact@v4
         with:
           name: reels-app-apk
