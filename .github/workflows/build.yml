@@ -21,6 +21,11 @@ jobs:
       - name: Android klasörünü oluştur
         run: flutter create --platforms=android .
 
+      - name: Uygulama adı ve logosu
+        run: |
+          cp -r branding/mipmap-* android/app/src/main/res/
+          sed -i 's/android:label="[^"]*"/android:label="Cemobestframe"/' android/app/src/main/AndroidManifest.xml
+
       - name: compileSdk 36 yap
         run: |
           for f in android/app/build.gradle.kts android/app/build.gradle; do
@@ -51,5 +56,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: reels-app-apk
+          name: cemobestframe-apk
           path: build/app/outputs/flutter-apk/app-release.apk
