@@ -12,6 +12,8 @@ dependencies:
   file_picker: ^8.1.2
   video_player: ^2.9.2
   audio_waveforms: ^1.2.0
+  google_mlkit_face_detection: ^0.13.1
+  gal: ^2.3.0
 
 dependency_overrides:
   flutter_plugin_android_lifecycle: 2.0.28

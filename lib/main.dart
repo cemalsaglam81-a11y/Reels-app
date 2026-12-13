@@ -4,6 +4,7 @@ import 'package:audio_waveforms/audio_waveforms.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'best_shots.dart';
 
 void main() => runApp(const MaterialApp(
     debugShowCheckedModeBanner: false, home: Studio()));
@@ -123,7 +124,19 @@ class _StudioState extends State<Studio> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Reels Studio')),
+      appBar: AppBar(title: const Text('Reels Studio'), actions: [
+        TextButton.icon(
+          onPressed: () {
+            stop();
+            Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => BestShots(names: names, luts: luts)));
+          },
+          icon: const Icon(Icons.face),
+          label: const Text('En iyi kareler'),
+        ),
+      ]),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
