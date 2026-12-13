@@ -51,14 +51,16 @@ class _BestShotsState extends State<BestShots> {
     final temp = File('${Directory.systemTemp.path}/analiz.png');
     final done = <Shot>[];
     var failed = 0;
+    var error = '';
     for (var i = 0; i < list.length; i++) {
       if (!mounted) break;
       setState(() => status = 'İnceleniyor ${i + 1} / ${list.length}');
       try {
         await analyze(list[i], detector, temp);
         done.add(list[i]);
-      } catch (_) {
+      } catch (e) {
         failed++;
+        if (error.isEmpty) error = '$e';
       }
     }
     await detector.close();
@@ -68,7 +70,7 @@ class _BestShotsState extends State<BestShots> {
       shots = done;
       busy = false;
       status = '${done.where((s) => s.selected).length} en iyi kare seçildi'
-          '${failed > 0 ? ' • $failed fotoğraf açılamadı' : ''}';
+          '${failed > 0 ? ' • $failed fotoğraf açılamadı\n$error' : ''}';
     });
   }
 
@@ -210,7 +212,7 @@ class _BestShotsState extends State<BestShots> {
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.all(8),
-            child: Text(status),
+            child: Text(status, maxLines: 8, overflow: TextOverflow.ellipsis),
           ),
           if (busy) const LinearProgressIndicator(),
           Expanded(

@@ -30,6 +30,17 @@ jobs:
             fi
           done
 
+      # Küçültme (R8) yüz tanıma sınıflarını silmesin
+      - name: ML Kit koruma kuralları
+        run: |
+          printf '%s\n' '-keep class com.google.mlkit.** { *; }' '-keep class com.google.android.gms.internal.** { *; }' '-keep class com.google.firebase.components.** { *; }' >> android/app/proguard-rules.pro
+
+      # Her derleme aynı anahtarla imzalansın, güncelleme silmeden kurulsun
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+
       - run: flutter pub get
 
       - name: Eklentileri de compileSdk 36 yap
