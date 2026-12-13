@@ -1,140 +1,148 @@
-import 'dart:async';
 import 'dart:io';
-import 'package:audio_waveforms/audio_waveforms.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:video_player/video_player.dart';
-import 'best_shots.dart';
+import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+import 'editor.dart';
+import 'shot.dart';
 import 'theme.dart';
+import 'viewer.dart';
 
 void main() => runApp(MaterialApp(
-    title: 'Cemobestframe',
+    title: 'CemoXframe',
     theme: appTheme,
     debugShowCheckedModeBanner: false,
-    home: const Studio()));
+    home: const Home()));
 
-class Studio extends StatefulWidget {
-  const Studio({super.key});
+class Home extends StatefulWidget {
+  const Home({super.key});
   @override
-  State<Studio> createState() => _StudioState();
+  State<Home> createState() => _HomeState();
 }
 
-class _StudioState extends State<Studio> {
-  VideoPlayerController? video;
-  VideoPlayerController? music;
-  List<int> beats = [];
-  int next = 0;
-  int lut = 0;
+class _HomeState extends State<Home> {
+  List<Shot> shots = [];
   bool busy = false;
-  Timer? timer;
-  String status = 'Video ve müzik seç';
+  bool onlyBest = true;
+  String status = '';
 
-  final names = ['Normal', 'Sıcak', 'Teal-Orange', 'Siyah-Beyaz', 'Canlı', 'Soğuk'];
-  final List<List<double>> luts = [
-    [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0],
-    [1.1, 0, 0, 0, 10, 0, 1, 0, 0, 0, 0, 0, 0.85, 0, -10, 0, 0, 0, 1, 0],
-    [1.2, 0, 0, 0, 0, 0, 1, 0.1, 0, 0, 0, 0.1, 1.1, 0, 10, 0, 0, 0, 1, 0],
-    [0.35, 0.6, 0.1, 0, -15, 0.35, 0.6, 0.1, 0, -15, 0.35, 0.6, 0.1, 0, -15, 0, 0, 0, 1, 0],
-    [1.4724, -0.4291, -0.0433, 0, 0, -0.1276, 1.1709, -0.0433, 0, 0, -0.1276, -0.4291, 1.5567, 0, 0, 0, 0, 0, 1, 0],
-    [0.9, 0, 0, 0, 0, 0, 1, 0, 0, 5, 0, 0, 1.2, 0, 15, 0, 0, 0, 1, 0],
-  ];
+  List<Shot> get best => shots.where((s) => s.selected).toList();
 
-  Future<void> pickVideo() async {
-    final r = await FilePicker.platform.pickFiles(type: FileType.video);
-    if (r == null || r.files.single.path == null) return;
-    video?.dispose();
-    final c = VideoPlayerController.file(File(r.files.single.path!));
-    await c.initialize();
-    await c.setVolume(0);
-    await c.setLooping(true);
-    setState(() => video = c);
-  }
-
-  Future<void> pickMusic() async {
-    final r = await FilePicker.platform.pickFiles(type: FileType.audio);
-    if (r == null || r.files.single.path == null) return;
-    final path = r.files.single.path!;
+  Future<void> pick() async {
+    final r = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: true);
+    if (r == null || !mounted) return;
+    final list = [for (final p in r.paths) if (p != null) Shot(p)];
     setState(() {
       busy = true;
-      status = 'Müzik analiz ediliyor...';
+      shots = [];
     });
-    music?.dispose();
-    final m = VideoPlayerController.file(File(path));
-    await m.initialize();
-    final ms = m.value.duration.inMilliseconds;
-    final n = (ms / 50).round();
-    final pc = PlayerController();
-    final data = await pc.extractWaveformData(path: path, noOfSamples: n);
-    pc.dispose();
-    final found = <int>[];
-    if (data.length > 2) {
-      final avg =
-          data.map((e) => e.abs()).reduce((a, b) => a + b) / data.length;
-      final per = ms / data.length;
-      for (int i = 1; i < data.length - 1; i++) {
-        final v = data[i].abs();
-        if (v > avg * 1.5 &&
-            v >= data[i - 1].abs() &&
-            v >= data[i + 1].abs()) {
-          final t = (i * per).round();
-          if (found.isEmpty || t - found.last > 300) found.add(t);
-        }
+    final detector = FaceDetector(
+        options: FaceDetectorOptions(
+            enableClassification: true,
+            performanceMode: FaceDetectorMode.accurate,
+            minFaceSize: 0.08));
+    final done = <Shot>[];
+    var error = '';
+    for (var i = 0; i < list.length; i++) {
+      if (!mounted) break;
+      setState(() => status = 'İnceleniyor ${i + 1} / ${list.length}');
+      try {
+        await analyze(list[i], detector);
+        done.add(list[i]);
+      } catch (e) {
+        if (error.isEmpty) error = '$e';
       }
     }
+    await detector.close();
+    if (!mounted) return;
+    rank(done);
     setState(() {
-      music = m;
-      beats = found;
+      shots = done;
       busy = false;
-      status = '${found.length} vuruş (beat) bulundu';
+      onlyBest = true;
+      final failed = list.length - done.length;
+      status = '${done.length} fotoğraftan en iyi ${best.length} kare'
+          '${failed > 0 ? ' • $failed açılamadı\n$error' : ''}';
     });
   }
 
-  Future<void> play() async {
-    if (video == null || music == null) return;
-    timer?.cancel();
-    next = 0;
-    setState(() => lut = 0);
-    await video!.seekTo(Duration.zero);
-    await music!.seekTo(Duration.zero);
-    await video!.play();
-    await music!.play();
-    timer = Timer.periodic(const Duration(milliseconds: 30), (_) {
-      final pos = music!.value.position.inMilliseconds;
-      var changed = false;
-      while (next < beats.length && beats[next] <= pos) {
-        next++;
-        lut = (lut + 1) % luts.length;
-        changed = true;
+  Future<void> saveAll() async {
+    final chosen = best;
+    setState(() => busy = true);
+    var ok = 0;
+    try {
+      for (final s in chosen) {
+        setState(() => status = 'Kaydediliyor ${ok + 1} / ${chosen.length}');
+        await s.save();
+        ok++;
       }
-      if (changed) setState(() {});
-      if (!music!.value.isPlaying && pos > 0) stop();
-    });
+      status = '$ok fotoğraf galeriye kaydedildi';
+    } catch (e) {
+      status = 'Kaydedilemedi ($ok kaydedildi): $e';
+    }
+    if (mounted) setState(() => busy = false);
   }
 
-  void stop() {
-    timer?.cancel();
-    video?.pause();
-    music?.pause();
+  Future<void> openEditor() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => Editor(shots: best)));
+    setState(() => busy = true);
+    for (final s in shots) {
+      try {
+        await s.refreshThumb();
+      } catch (_) {}
+    }
+    if (mounted) setState(() => busy = false);
   }
 
-  @override
-  void dispose() {
-    timer?.cancel();
-    video?.dispose();
-    music?.dispose();
-    super.dispose();
-  }
-
-  void openBest() {
-    stop();
-    Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) => BestShots(names: names, luts: luts)));
+  Widget tile(List<Shot> list, int i) {
+    final s = list[i];
+    return GestureDetector(
+      onTap: busy
+          ? null
+          : () async {
+              await Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => Viewer(shots: list, start: i)));
+              setState(() {});
+            },
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(16)),
+        foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: s.selected ? kRed : Colors.transparent, width: 2.5)),
+        child: Stack(fit: StackFit.expand, children: [
+          if (s.thumb != null)
+            RawImage(image: s.thumb, fit: BoxFit.cover)
+          else
+            RotatedBox(
+                quarterTurns: s.turns,
+                child: Image.file(File(s.path), fit: BoxFit.cover, cacheWidth: 500)),
+          Positioned(
+            left: 8,
+            top: 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
+              child: Text('${(s.score * 100).round()}',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
+          if (s.selected)
+            const Positioned(
+                top: 8,
+                right: 8,
+                child: CircleAvatar(
+                    radius: 12,
+                    backgroundColor: kRed,
+                    child: Icon(Icons.check, color: Colors.white, size: 16))),
+        ]),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final count = best.length;
+    final list = onlyBest ? best : shots;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
@@ -147,93 +155,89 @@ class _StudioState extends State<Studio> {
               style: TextStyle(fontWeight: FontWeight.w300, letterSpacing: 1),
               children: [
                 TextSpan(text: 'Cemo'),
-                TextSpan(
-                    text: 'best',
-                    style:
-                        TextStyle(color: kRed, fontWeight: FontWeight.w800)),
+                TextSpan(text: 'X', style: TextStyle(color: kRed, fontWeight: FontWeight.w900)),
                 TextSpan(text: 'frame'),
               ])),
         ]),
       ),
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.all(16), children: [
-          InkWell(
-            onTap: openBest,
-            borderRadius: BorderRadius.circular(20),
-            child: Ink(
-              decoration: glow,
-              padding: const EdgeInsets.all(18),
-              child: const Row(children: [
-                Icon(Icons.auto_awesome, color: kRed, size: 34),
-                SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('En iyi kareler',
-                            style: TextStyle(
-                                fontSize: 19, fontWeight: FontWeight.w700)),
-                        Text('Yüzleri bulur, en iyi fotoğrafları seçer',
-                            style: TextStyle(color: kMute)),
-                      ]),
-                ),
-                Icon(Icons.chevron_right),
-              ]),
+        child: Column(children: [
+          if (status.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Text(status,
+                  maxLines: 6,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: kMute)),
             ),
-          ),
-          const SizedBox(height: 24),
-          const Text('REELS',
-              style: TextStyle(
-                  color: kMute, letterSpacing: 4, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 10),
-          Container(
-            height: 360,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFF2A282F))),
-            child: video == null
-                ? const Center(
-                    child: Icon(Icons.movie_outlined, color: kMute, size: 56))
-                : ColorFiltered(
-                    colorFilter: ColorFilter.matrix(luts[lut]),
-                    child: Center(
-                      child: AspectRatio(
-                        aspectRatio: video!.value.aspectRatio,
-                        child: VideoPlayer(video!),
-                      ),
-                    ),
+          if (busy) const LinearProgressIndicator(minHeight: 3),
+          if (shots.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(value: true, label: Text('En iyi $count')),
+                  ButtonSegment(value: false, label: Text('Tümü ${shots.length}')),
+                ],
+                selected: {onlyBest},
+                onSelectionChanged: (v) => setState(() => onlyBest = v.first),
+              ),
+            ),
+          Expanded(
+            child: shots.isEmpty
+                ? Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      ClipRRect(
+                          borderRadius: BorderRadius.circular(32),
+                          child: Image.asset('assets/logo.png', width: 170)),
+                      const SizedBox(height: 20),
+                      const Text('Fotoğraflarını seç, en iyi 10 kareyi bulayım',
+                          style: TextStyle(color: kMute)),
+                    ]),
+                  )
+                : GridView.builder(
+                    padding: const EdgeInsets.all(12),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        childAspectRatio: 0.75,
+                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 10),
+                    itemCount: list.length,
+                    itemBuilder: (_, i) => tile(list, i),
                   ),
           ),
-          const SizedBox(height: 10),
-          Text('$status  •  LUT: ${names[lut]}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: kMute)),
-          const SizedBox(height: 14),
-          Row(children: [
-            Expanded(
-                child: OutlinedButton.icon(
-                    onPressed: pickVideo,
-                    icon: const Icon(Icons.video_library_outlined),
-                    label: const Text('Video'))),
-            const SizedBox(width: 10),
-            Expanded(
-                child: OutlinedButton.icon(
-                    onPressed: busy ? null : pickMusic,
-                    icon: const Icon(Icons.music_note),
-                    label: const Text('Müzik'))),
-          ]),
-          const SizedBox(height: 10),
-          Row(children: [
-            Expanded(
-                child: FilledButton.icon(
-                    onPressed: play,
-                    icon: const Icon(Icons.play_arrow),
-                    label: const Text('Oynat'))),
-            const SizedBox(width: 10),
-            OutlinedButton(onPressed: stop, child: const Icon(Icons.pause)),
-          ]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+            child: Row(children: [
+              Expanded(
+                  child: shots.isEmpty
+                      ? FilledButton.icon(
+                          onPressed: busy ? null : pick,
+                          icon: const Icon(Icons.add_photo_alternate_outlined),
+                          label: const Text('Fotoğraf seç'))
+                      : OutlinedButton(
+                          onPressed: busy ? null : pick,
+                          child: const Icon(Icons.add_photo_alternate_outlined))),
+              if (shots.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                    flex: 3,
+                    child: FilledButton.icon(
+                        onPressed: busy || count == 0 ? null : openEditor,
+                        icon: const Icon(Icons.tune),
+                        label: const Text('Düzenle'))),
+                const SizedBox(width: 8),
+                Expanded(
+                    flex: 3,
+                    child: OutlinedButton.icon(
+                        onPressed: busy || count == 0 ? null : saveAll,
+                        icon: const Icon(Icons.download),
+                        label: Text('Kaydet $count'))),
+              ],
+            ]),
+          ),
         ]),
       ),
     );

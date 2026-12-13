@@ -11,26 +11,15 @@ final appTheme = ThemeData(
   scaffoldBackgroundColor: kBg,
   colorScheme: const ColorScheme.dark(
       primary: kRed, onPrimary: Colors.white, surface: kCard, onSurface: kSilver),
-  appBarTheme: const AppBarTheme(
-      backgroundColor: kBg, surfaceTintColor: Colors.transparent),
+  appBarTheme: const AppBarTheme(backgroundColor: kBg, surfaceTintColor: Colors.transparent),
   filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 50),
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14)))),
+          minimumSize: const Size(0, 48),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
   outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
           foregroundColor: kSilver,
           side: const BorderSide(color: Color(0xFF38363F)),
-          minimumSize: const Size(0, 50),
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14)))),
-);
-
-/// Kırmızı parıltılı çerçeve: logodaki kenar çizgisi.
-final glow = BoxDecoration(
-  color: kCard,
-  borderRadius: BorderRadius.circular(20),
-  border: Border.all(color: kRed.withOpacity(0.7)),
-  boxShadow: [BoxShadow(color: kRed.withOpacity(0.25), blurRadius: 18)],
+          minimumSize: const Size(0, 48),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
 );

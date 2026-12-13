@@ -10,10 +10,13 @@ dependencies:
   flutter:
     sdk: flutter
   file_picker: ^8.1.2
-  video_player: ^2.9.2
-  audio_waveforms: ^1.2.0
   google_mlkit_face_detection: ^0.13.1
+  google_mlkit_selfie_segmentation: any
   gal: ^2.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
 
 dependency_overrides:
   flutter_plugin_android_lifecycle: 2.0.28
@@ -22,3 +25,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+  shaders:
+    - shaders/edit.frag

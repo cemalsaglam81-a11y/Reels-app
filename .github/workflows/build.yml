@@ -24,7 +24,7 @@ jobs:
       - name: Uygulama adı ve logosu
         run: |
           cp -r branding/mipmap-* android/app/src/main/res/
-          sed -i 's/android:label="[^"]*"/android:label="Cemobestframe"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="CemoXframe"/' android/app/src/main/AndroidManifest.xml
 
       - name: compileSdk 36 yap
         run: |
@@ -52,9 +52,11 @@ jobs:
         run: |
           find "${PUB_CACHE:-$HOME/.pub-cache}/hosted" -path '*/android/build.gradle*' -exec sed -i -E 's/^([[:space:]]*)compileSdk(Version)?([[:space:]]*=[[:space:]]*|[[:space:]]+)[A-Za-z0-9_.]+/\1compileSdk = 36/' {} +
 
+      - run: flutter test test/pipeline_test.dart
+
       - run: flutter build apk --release
 
       - uses: actions/upload-artifact@v4
         with:
-          name: cemobestframe-apk
+          name: cemoxframe-apk
           path: build/app/outputs/flutter-apk/app-release.apk
