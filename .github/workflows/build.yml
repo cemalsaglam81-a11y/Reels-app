@@ -32,6 +32,10 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Eklentileri de compileSdk 36 yap
+        run: |
+          find "${PUB_CACHE:-$HOME/.pub-cache}/hosted" -path '*/android/build.gradle*' -exec sed -i -E 's/^([[:space:]]*)compileSdk(Version)?([[:space:]]*=[[:space:]]*|[[:space:]]+)[A-Za-z0-9_.]+/\1compileSdk = 36/' {} +
+
       - run: flutter build apk --release
 
       - uses: actions/upload-artifact@v4
