@@ -50,7 +50,7 @@ jobs:
       - name: Eklentileri de compileSdk 36 yap
         run: |
           find "${PUB_CACHE:-$HOME/.pub-cache}/hosted" -path '*/android/build.gradle*' -exec sed -i -E 's/^([[:space:]]*)compileSdk(Version)?([[:space:]]*=[[:space:]]*|[[:space:]]+)[A-Za-z0-9_.]+/\1compileSdk = 36/' {} +
-      - run: flutter test test/dsp_test.dart
+      - run: flutter test test/dsp_test.dart test/engine_test.dart
       - run: flutter build apk --release --target-platform android-arm64
 
       - uses: actions/upload-artifact@v4

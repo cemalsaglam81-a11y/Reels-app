@@ -19,13 +19,16 @@ class Job {
 Future<void> process(Job job, void Function(double, String) onProgress) async {
   final port = ReceivePort();
   port.listen((m) => onProgress(m[0] as double, m[1] as String));
-  final send = port.sendPort;
   try {
-    await Isolate.run(() => _work(job, send));
+    await _spawn(job, port.sendPort);
   } finally {
     port.close();
   }
 }
+
+// Ayrı fonksiyon: closure yalnızca gönderilebilir job ve send'i yakalar,
+// arayüzdeki onProgress geri çağrısını yakalamaz.
+Future<void> _spawn(Job job, SendPort send) => Isolate.run(() => _work(job, send));
 
 void _work(Job job, SendPort send) {
   final bytes = File(job.input).readAsBytesSync();
