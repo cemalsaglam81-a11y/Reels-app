@@ -3,11 +3,25 @@ import 'dart:math';
 import 'dart:ui' as ui;
 import 'package:gal/gal.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
 import 'render.dart';
+
+enum Kind { face, animal, object }
+
+const animalLabels = {
+  'Bird', 'Dog', 'Cat', 'Pet', 'Horse', 'Duck', 'Butterfly', 'Insect', 'Cattle',
+  'Bear', 'Fish', 'Reptile', 'Penguin', 'Monkey', 'Deer', 'Rabbit', 'Herd',
+};
+
+/// 4K kayıt: uzun kenar.
+const exportSide = 3840;
 
 class Shot {
   Shot(this.path);
   final String path;
+  String? assetId; // albümden eklendiyse telefondaki kimliği
+  Kind kind = Kind.object;
+  bool manualMask = false; // elle düzeltilen maske saklanır
   String? erased; // nesne silinmiş kopya (döndürme uygulanmış)
   int faces = 0;
   double eyes = 1; // 1 = gözler açık
@@ -23,6 +37,7 @@ class Shot {
   ui.Image? mask; // özne maskesi (bulunan ya da elle düzeltilen)
 
   void forgetMask() {
+    manualMask = false;
     mask?.dispose();
     mask = null;
   }
@@ -31,7 +46,9 @@ class Shot {
       erased != null ? loadImage(erased!, 0, maxSide) : loadImage(path, turns, maxSide);
 
   Future<Source> source(int maxSide) async {
-    final s = await Source.from(await load(maxSide));
+    var img = await load(maxSide);
+    if (maxSide == exportSide) img = enlarge(img, exportSide);
+    final s = await Source.from(img);
     s.mask = mask?.clone();
     if (edit.needsMask) await findMask(s);
     return s;
@@ -52,22 +69,24 @@ class Shot {
 
   Future<void> refreshThumb() async {
     final old = thumb;
-    thumb = edit.changed || erased != null ? await rendered(600) : null;
+    thumb = edit.changed || erased != null ? await rendered(400) : null;
     old?.dispose();
+    if (!manualMask) forgetMask(); // yüzlerce karede bellek dolmasın
   }
 
   Future<void> save({String? album}) async {
     if (!await Gal.hasAccess(toAlbum: album != null)) {
       await Gal.requestAccess(toAlbum: album != null);
     }
-    final out = await rendered(4096);
+    final out = await rendered(exportSide);
+    if (!manualMask) forgetMask();
     final data = await out.toByteData(format: ui.ImageByteFormat.png);
     out.dispose();
     await Gal.putImageBytes(data!.buffer.asUint8List(), album: album);
   }
 }
 
-Future<void> analyze(Shot s, FaceDetector detector) async {
+Future<void> analyze(Shot s, FaceDetector detector, ImageLabeler labeler) async {
   final temp = File('${Directory.systemTemp.path}/analiz.png');
   var faces = <Face>[];
   var w = 0, h = 0;
@@ -93,6 +112,12 @@ Future<void> analyze(Shot s, FaceDetector detector) async {
   }
 
   s.faces = faces.length;
+  if (faces.isNotEmpty) {
+    s.kind = Kind.face;
+  } else {
+    final labels = await labeler.processImage(InputImage.fromFilePath(temp.path));
+    s.kind = labels.any((l) => animalLabels.contains(l.label)) ? Kind.animal : Kind.object;
+  }
   if (faces.isEmpty) {
     s.detail = _laplacian(px, w, h, ui.Rect.fromLTWH(0, 0, w * 1.0, h * 1.0));
     return;
@@ -134,10 +159,10 @@ double _laplacian(List<int> p, int w, int h, ui.Rect r) {
   return sq / n - mean * mean;
 }
 
-/// Puanlar, sıralar ve en iyi [count] kareyi seçer.
-void rank(List<Shot> list, {int count = 10}) {
-  // Yüzlü ve yüzsüz kareler kendi içinde karşılaştırılır.
-  for (final group in [list.where((s) => s.faces > 0), list.where((s) => s.faces == 0)]) {
+/// Puanlar, sıralar; yüz, hayvan ve nesnede ayrı ayrı en iyi [count] kareyi seçer.
+void rank(List<Shot> list, {int count = 30}) {
+  for (final kind in Kind.values) {
+    final group = list.where((s) => s.kind == kind).toList();
     final top = group.fold(0.0, (m, s) => max(m, s.detail));
     for (final s in group) {
       s.sharp = top == 0 ? 0 : sqrt(s.detail / top);
@@ -146,9 +171,16 @@ void rank(List<Shot> list, {int count = 10}) {
     }
   }
   list.sort((a, b) => b.score.compareTo(a.score));
-  // Önce gözü açık ve net olanlar, yetmezse sıradakiler.
-  bool good(Shot s) => !s.closed && s.sharp >= 0.45;
-  for (final s in [...list.where(good), ...list.where((s) => !good(s))].take(count)) {
-    s.selected = true;
+  for (final kind in Kind.values) {
+    for (final s in best(list, kind, count)) {
+      s.selected = true;
+    }
   }
+}
+
+/// Bir türün en iyi kareleri: önce gözü açık ve net olanlar. [list] puana göre sıralı olmalı.
+List<Shot> best(List<Shot> list, Kind kind, [int count = 30]) {
+  final group = list.where((s) => s.kind == kind);
+  bool good(Shot s) => !s.closed && s.sharp >= 0.45;
+  return [...group.where(good), ...group.where((s) => !good(s))].take(count).toList();
 }

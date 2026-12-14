@@ -67,4 +67,10 @@ void main() {
     expect(cluster([a, c, b], [-1, -1, -1], 0.6).map((g) => g.length), [2, 1]);
     expect(cluster([a, b], [5, 5], 0.6).length, 2);
   });
+
+  test('küçük fotoğraf 4K kayıt için büyütülür', () async {
+    final img = await imageFromRgba(Uint8List(64 * 48 * 4), 64, 48);
+    final big = enlarge(img, 3840);
+    expect([big.width, big.height], [3840, 2880]);
+  });
 }

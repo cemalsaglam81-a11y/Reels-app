@@ -32,7 +32,7 @@ class _EraserState extends State<Eraser> {
   }
 
   Future<void> load() async {
-    final next = await widget.shot.load(3000);
+    final next = await widget.shot.load(4096);
     if (mounted) setState(() => img = next);
   }
 

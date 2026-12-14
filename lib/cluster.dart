@@ -31,26 +31,42 @@ List<List<int>> cluster(List<Float32List> vecs, List<int> photo, double threshol
           photo[i] >= 0 && photo[i] == photo[j] ? -1e9 : _dot(vecs[i], vecs[j])
       ]
   ];
-  while (true) {
+  final near = List.filled(n, -1); // her grubun sağındaki en benzer grup
+  void find(int i) {
+    near[i] = -1;
     var best = threshold;
-    var a = -1, b = -1;
-    for (var i = 0; i < n; i++) {
-      if (groups[i] == null) continue;
-      for (var j = i + 1; j < n; j++) {
-        if (groups[j] != null && sim[i][j] >= best) {
-          best = sim[i][j];
-          a = i;
-          b = j;
-        }
+    for (var j = i + 1; j < n; j++) {
+      if (groups[j] != null && sim[i][j] >= best) {
+        best = sim[i][j];
+        near[i] = j;
       }
     }
+  }
+
+  for (var i = 0; i < n; i++) {
+    find(i);
+  }
+  while (true) {
+    var a = -1;
+    for (var i = 0; i < n; i++) {
+      if (groups[i] != null && near[i] >= 0 && (a < 0 || sim[i][near[i]] > sim[a][near[a]])) a = i;
+    }
     if (a < 0) break;
+    final b = near[a];
     final na = groups[a]!.length, nb = groups[b]!.length;
     for (var k = 0; k < n; k++) {
       sim[a][k] = sim[k][a] = (sim[a][k] * na + sim[b][k] * nb) / (na + nb);
     }
     groups[a]!.addAll(groups[b]!);
     groups[b] = null;
+    for (var i = 0; i < n; i++) {
+      if (groups[i] == null) continue;
+      if (i == a || near[i] == a || near[i] == b) {
+        find(i);
+      } else if (i < a && sim[i][a] >= threshold && (near[i] < 0 || sim[i][a] > sim[i][near[i]])) {
+        near[i] = a;
+      }
+    }
   }
   return groups.whereType<List<int>>().toList()
     ..sort((x, y) => y.length.compareTo(x.length));

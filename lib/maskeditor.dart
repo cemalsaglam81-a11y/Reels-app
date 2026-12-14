@@ -47,6 +47,7 @@ class _MaskEditorState extends State<MaskEditor> {
     widget.shot.mask = picture.toImageSync(w, h);
     picture.dispose();
     old?.dispose();
+    widget.shot.manualMask = true;
     Navigator.pop(context);
   }
 

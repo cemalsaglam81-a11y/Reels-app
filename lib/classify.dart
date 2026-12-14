@@ -9,8 +9,6 @@ import 'package:tflite_flutter/tflite_flutter.dart';
 import 'cluster.dart';
 import 'shot.dart';
 
-enum Kind { face, animal, object }
-
 /// Bir fotoğraftaki tek bir yüz, hayvan ya da nesne.
 class Item {
   Item(this.shot, this.photo, this.kind, this.vec, this.crop);
@@ -20,11 +18,6 @@ class Item {
   final Float32List vec; // benzerlik imzası
   final Uint8List crop; // önizleme (PNG)
 }
-
-const _animals = {
-  'Bird', 'Dog', 'Cat', 'Pet', 'Horse', 'Duck', 'Butterfly', 'Insect', 'Cattle',
-  'Bear', 'Fish', 'Reptile', 'Penguin', 'Monkey', 'Deer', 'Rabbit', 'Herd',
-};
 
 /// Görüntünün [r] bölgesini [angle] derece düzelterek size x size keser.
 Future<ui.Image> _cut(ui.Image img, ui.Rect r, int size, [double angle = 0]) async {
@@ -39,6 +32,14 @@ Future<ui.Image> _cut(ui.Image img, ui.Rect r, int size, [double angle = 0]) asy
   final picture = recorder.endRecording();
   final out = await picture.toImage(size, size);
   picture.dispose();
+  return out;
+}
+
+/// Klasör önizlemesi küçük tutulur; binlerce kare belleği doldurmasın.
+Future<Uint8List> _thumb(ui.Image img) async {
+  final small = await _cut(img, ui.Rect.fromLTWH(0, 0, img.width * 1.0, img.height * 1.0), 128);
+  final out = await _png(small);
+  small.dispose();
   return out;
 }
 
@@ -105,7 +106,7 @@ class Classifier {
       final box = f.boundingBox;
       if (max(box.width, box.height) < 40) continue;
       final crop = await _cut(img, box, 160, f.headEulerAngleZ ?? 0);
-      items.add(Item(shot, photo, Kind.face, await _embed(_face, crop, true), await _png(crop)));
+      items.add(Item(shot, photo, Kind.face, await _embed(_face, crop, true), await _thumb(crop)));
       crop.dispose();
     }
 
@@ -129,8 +130,8 @@ class Classifier {
         final crop = await _cut(img, box, 224);
         await _temp.writeAsBytes(await _png(crop), flush: true);
         final labels = await _labeler.processImage(InputImage.fromFilePath(_temp.path));
-        final kind = labels.any((l) => _animals.contains(l.label)) ? Kind.animal : Kind.object;
-        items.add(Item(shot, photo, kind, await _embed(_look, crop, false), await _png(crop)));
+        final kind = labels.any((l) => animalLabels.contains(l.label)) ? Kind.animal : Kind.object;
+        items.add(Item(shot, photo, kind, await _embed(_look, crop, false), await _thumb(crop)));
         crop.dispose();
       }
     }

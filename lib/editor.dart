@@ -7,6 +7,7 @@ import 'maskeditor.dart';
 import 'render.dart';
 import 'shot.dart';
 import 'theme.dart';
+import 'viewer.dart';
 
 const _tabs = {
   'Işık': [
@@ -20,14 +21,16 @@ const _tabs = {
 const _positive = {'sharp', 'blur', 'vignette', 'grain', 'fade'};
 
 class Editor extends StatefulWidget {
-  const Editor({super.key, required this.shots});
+  const Editor({super.key, required this.shots, this.start = 0});
+  final int start;
   final List<Shot> shots;
   @override
   State<Editor> createState() => _EditorState();
 }
 
 class _EditorState extends State<Editor> {
-  int index = 0;
+  late int index = widget.start;
+  late final strip = ScrollController(initialScrollOffset: widget.start * 58.0);
   Source? source;
   ui.Image? preview;
   bool before = false;
@@ -38,13 +41,14 @@ class _EditorState extends State<Editor> {
   @override
   void initState() {
     super.initState();
-    open(0);
+    open(widget.start);
   }
 
   @override
   void dispose() {
     source?.dispose();
     preview?.dispose();
+    strip.dispose();
     super.dispose();
   }
 
@@ -57,7 +61,7 @@ class _EditorState extends State<Editor> {
       busy = true;
     });
     try {
-      final next = await widget.shots[i].source(1440);
+      final next = await widget.shots[i].source(2048);
       if (!mounted) return;
       source?.dispose();
       source = next;
@@ -233,7 +237,12 @@ class _EditorState extends State<Editor> {
                 child: SizedBox.expand(
                   child: preview == null
                       ? const Center(child: CircularProgressIndicator())
-                      : RawImage(image: before ? source!.img : preview, fit: BoxFit.contain),
+                      // İki parmakla büyüt / küçült; basılı tut: öncesi.
+                      : ZoomView(
+                          key: ValueKey(index),
+                          onZoom: (_) {},
+                          child: RawImage(
+                              image: before ? source!.img : preview, fit: BoxFit.contain)),
                 ),
               ),
             ),
@@ -241,6 +250,7 @@ class _EditorState extends State<Editor> {
               SizedBox(
                 height: 58,
                 child: ListView.builder(
+                  controller: strip,
                   scrollDirection: Axis.horizontal,
                   itemCount: widget.shots.length,
                   itemBuilder: (_, i) => GestureDetector(

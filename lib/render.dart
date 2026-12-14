@@ -67,6 +67,15 @@ Future<ui.Image> loadImage(String path, int turns, int maxSide) async {
   return out;
 }
 
+/// Küçük fotoğrafı uzun kenarı [side] olacak şekilde büyütür.
+ui.Image enlarge(ui.Image img, int side) {
+  final long = max(img.width, img.height);
+  if (long >= side) return img;
+  final out = _scaled(img, img.width * side ~/ long, img.height * side ~/ long, 0);
+  img.dispose();
+  return out;
+}
+
 ui.Image _scaled(ui.Image src, int w, int h, double sigma) {
   final recorder = ui.PictureRecorder();
   final paint = ui.Paint()..filterQuality = ui.FilterQuality.medium;

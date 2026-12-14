@@ -16,6 +16,8 @@ dependencies:
   google_mlkit_subject_segmentation: any
   google_mlkit_image_labeling: any
   tflite_flutter: ^0.12.1
+  photo_manager: any
+  wakelock_plus: any
 
 dev_dependencies:
   flutter_test:
