@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'eraser.dart';
 import 'looks.dart';
+import 'maskeditor.dart';
 import 'render.dart';
 import 'shot.dart';
 import 'theme.dart';
@@ -14,7 +15,7 @@ const _tabs = {
   ],
   'Renk': [('temp', 'Sıcaklık'), ('tint', 'Renk tonu'), ('vibrance', 'Canlılık'), ('sat', 'Doygunluk')],
   'Detay': [('sharp', 'Keskinlik'), ('clarity', 'Netlik'), ('detail', 'Doku'), ('dehaze', 'Sis giderme')],
-  'Efekt': [('blur', 'Arka plan blur'), ('vignette', 'Vinyet'), ('grain', 'Gren'), ('fade', 'Soluk film')],
+  'Efekt': [('vignette', 'Vinyet'), ('grain', 'Gren'), ('fade', 'Soluk film')],
 };
 const _positive = {'sharp', 'blur', 'vignette', 'grain', 'fade'};
 
@@ -81,23 +82,49 @@ class _EditorState extends State<Editor> {
   }
 
   Future<void> ensureBlur() async {
-    if (shot.edit.v['blur']! == 0 || source == null || source!.mask != null) return;
+    if (!shot.edit.needsMask || source == null || source!.mask != null) return;
     setState(() => busy = true);
     try {
-      if (!await source!.findPerson()) {
-        say('Kişi bulunamadı, arka plan ayrılamadı');
-        shot.edit.v['blur'] = 0;
+      if (!await shot.findMask(source!)) {
+        say('Özne bulunamadı. "Elle düzelt" ile boyayarak seçebilirsin.');
       }
     } catch (e) {
-      say('Blur yapılamadı: $e');
-      shot.edit.v['blur'] = 0;
+      say('Arka plan ayrılamadı: $e');
     }
     setState(() => busy = false);
     draw();
   }
 
+  Future<void> fixMask() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => MaskEditor(shot: shot)));
+    open(index);
+  }
+
+  Widget background() => ListView(padding: const EdgeInsets.only(top: 10), children: [
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          for (var i = 0; i < cutColors.length; i++)
+            ChoiceChip(
+                label: Text(cutColors[i].$1),
+                selected: shot.edit.cut == i,
+                selectedColor: kRed,
+                onSelected: busy
+                    ? null
+                    : (_) {
+                        shot.edit.cut = i;
+                        draw();
+                        ensureBlur();
+                      }),
+        ]),
+        slider(('blur', 'Blur')),
+        OutlinedButton.icon(
+            onPressed: busy ? null : fixMask,
+            icon: const Icon(Icons.brush_outlined),
+            label: const Text('Seçimi elle düzelt')),
+      ]);
+
   Future<void> erase() async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => Eraser(shot: shot)));
+    shot.forgetMask();
     open(index);
   }
 
@@ -165,7 +192,7 @@ class _EditorState extends State<Editor> {
   Widget build(BuildContext context) {
     final many = widget.shots.length > 1;
     return DefaultTabController(
-      length: _tabs.length + 1,
+      length: _tabs.length + 2,
       child: Scaffold(
         appBar: AppBar(title: const Text('Düzenle'), actions: [
           IconButton(
@@ -178,6 +205,7 @@ class _EditorState extends State<Editor> {
               onPressed: () {
                 shot.edit.copyFrom(Edit());
                 shot.erased = null;
+                shot.forgetMask();
                 open(index);
               }),
           if (many)
@@ -233,6 +261,7 @@ class _EditorState extends State<Editor> {
               ),
             TabBar(isScrollable: false, labelPadding: EdgeInsets.zero, tabs: [
               const Tab(text: 'LUT'),
+              const Tab(text: 'Arka plan'),
               for (final t in _tabs.keys) Tab(text: t),
             ]),
             SizedBox(
@@ -241,6 +270,7 @@ class _EditorState extends State<Editor> {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: TabBarView(physics: const NeverScrollableScrollPhysics(), children: [
                   looksGrid(),
+                  background(),
                   for (final list in _tabs.values)
                     ListView(children: [for (final item in list) slider(item)]),
                 ]),

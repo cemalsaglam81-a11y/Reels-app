@@ -20,14 +20,27 @@ class Shot {
   int turns = 0; // saat yönünde çeyrek dönüş
   final Edit edit = Edit();
   ui.Image? thumb; // düzenlenmiş küçük önizleme
+  ui.Image? mask; // özne maskesi (bulunan ya da elle düzeltilen)
+
+  void forgetMask() {
+    mask?.dispose();
+    mask = null;
+  }
 
   Future<ui.Image> load(int maxSide) =>
       erased != null ? loadImage(erased!, 0, maxSide) : loadImage(path, turns, maxSide);
 
   Future<Source> source(int maxSide) async {
     final s = await Source.from(await load(maxSide));
-    if (edit.v['blur']! > 0) await s.findPerson();
+    s.mask = mask?.clone();
+    if (edit.needsMask) await findMask(s);
     return s;
+  }
+
+  Future<bool> findMask(Source s) async {
+    final found = await s.findSubject();
+    if (found) mask ??= s.mask!.clone();
+    return found;
   }
 
   Future<ui.Image> rendered(int maxSide) async {
@@ -43,12 +56,14 @@ class Shot {
     old?.dispose();
   }
 
-  Future<void> save() async {
-    if (!await Gal.hasAccess()) await Gal.requestAccess();
+  Future<void> save({String? album}) async {
+    if (!await Gal.hasAccess(toAlbum: album != null)) {
+      await Gal.requestAccess(toAlbum: album != null);
+    }
     final out = await rendered(4096);
     final data = await out.toByteData(format: ui.ImageByteFormat.png);
     out.dispose();
-    await Gal.putImageBytes(data!.buffer.asUint8List());
+    await Gal.putImageBytes(data!.buffer.asUint8List(), album: album);
   }
 }
 

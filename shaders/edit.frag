@@ -7,6 +7,8 @@ uniform float exposure, contrast, highlights, shadows, whites, blacks;
 uniform float temp, tint, vibrance, sat;
 uniform float sharp, clarity, detail, dehaze, vignette, grain, fade;
 uniform float lutAmount, blur;
+uniform float cut;      // 1: arka planı değiştir
+uniform vec4 cutColor;  // yeni arka plan, a=0 saydam
 uniform sampler2D uImg;
 uniform sampler2D uWide; // küçültülmüş kopya (netlik, sis)
 uniform sampler2D uBg;   // bulanık arka plan
@@ -88,5 +90,12 @@ void main() {
     float n = fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     c += vec3(n * grain * 0.0025);
   }
-  fragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+  c = clamp(c, 0.0, 1.0);
+  float a = 1.0;
+  if (cut > 0.5) {
+    float subject = smoothstep(0.25, 0.75, texture(uMask, uv).r);
+    a = subject + (1.0 - subject) * cutColor.a;
+    c = c * subject + cutColor.rgb * (1.0 - subject) * cutColor.a;
+  }
+  fragColor = vec4(c, a);
 }

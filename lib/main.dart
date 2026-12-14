@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'editor.dart';
+import 'folders.dart';
 import 'shot.dart';
 import 'theme.dart';
 import 'viewer.dart';
@@ -126,14 +127,22 @@ class _HomeState extends State<Home> {
                   style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
           ),
-          if (s.selected)
-            const Positioned(
-                top: 8,
-                right: 8,
-                child: CircleAvatar(
-                    radius: 12,
-                    backgroundColor: kRed,
-                    child: Icon(Icons.check, color: Colors.white, size: 16))),
+          // Köşedeki daireye dokununca seçime girer ya da çıkar.
+          Positioned(
+              top: 0,
+              right: 0,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: busy ? null : () => setState(() => s.selected = !s.selected),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: CircleAvatar(
+                      radius: 14,
+                      backgroundColor: s.selected ? kRed : Colors.black54,
+                      child: Icon(s.selected ? Icons.check : Icons.circle_outlined,
+                          color: Colors.white, size: 18)),
+                ),
+              )),
         ]),
       ),
     );
@@ -208,6 +217,20 @@ class _HomeState extends State<Home> {
                     itemBuilder: (_, i) => tile(list, i),
                   ),
           ),
+          if (shots.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                    onPressed: busy
+                        ? null
+                        : () => Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => Folders(shots: shots))),
+                    icon: const Icon(Icons.folder_copy_outlined),
+                    label: const Text('Yüz, hayvan ve nesne klasörle')),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
             child: Row(children: [

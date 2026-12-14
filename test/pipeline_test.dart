@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reels_app/cluster.dart';
 import 'package:reels_app/inpaint.dart';
 import 'package:reels_app/looks.dart';
 import 'package:reels_app/render.dart';
@@ -46,5 +47,24 @@ void main() {
     final i = (75 * w + 105) * 4;
     expect(out[i], closeTo(120, 6));
     expect(out[i + 1], closeTo(120, 6));
+  });
+
+  test('arka plan saydam olur, özne kalır', () async {
+    final data = Uint8List(64 * 48 * 4)..fillRange(0, 64 * 48 * 4, 200);
+    final src = await Source.from(await imageFromRgba(data, 64, 48));
+    final black = Uint8List(4 * 4 * 4);
+    for (var i = 3; i < black.length; i += 4) {
+      black[i] = 255;
+    }
+    src.mask = await imageFromRgba(black, 4, 4); // özne yok: her yer arka plan
+    final out = src.render(Edit()..cut = 1);
+    final d = (await out.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+    expect(d.getUint8((24 * 64 + 32) * 4 + 3), 0);
+  });
+
+  test('klasörleme: benzerler birleşir, aynı karedeki iki yüz ayrı kalır', () {
+    final a = normalize([1, 0, 0]), b = normalize([0.9, 0.1, 0]), c = normalize([0, 1, 0]);
+    expect(cluster([a, c, b], [-1, -1, -1], 0.6).map((g) => g.length), [2, 1]);
+    expect(cluster([a, b], [5, 5], 0.6).length, 2);
   });
 }

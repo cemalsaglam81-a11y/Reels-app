@@ -63,6 +63,7 @@ class _ViewerState extends State<Viewer> {
                 s.turns = (s.turns + 1) % 4;
                 s.erased = null;
                 s.thumb = null;
+                s.forgetMask();
                 load();
               }),
           IconButton(

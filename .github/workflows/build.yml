@@ -46,6 +46,26 @@ jobs:
           path: ~/.android/debug.keystore
           key: debug-keystore-v1
 
+      # Telefonda çalışan yüz ve görüntü benzerliği modelleri (Apache-2.0)
+      - name: Modelleri indir
+        run: |
+          mkdir -p assets/models
+          curl -fL -o assets/models/facenet.tflite https://github.com/shubham0204/OnDevice-Face-Recognition-Android/raw/e8d51c97aff6edd2c3d10acc6850617b3385d499/app/src/main/assets/facenet.tflite
+          curl -fL -o assets/models/embedder.tflite https://huggingface.co/litert-community/MediaPipe-ImageEmbedder-MobileNet-V3-Small/resolve/main/mobilenet_v3_small.tflite
+          test "$(stat -c %s assets/models/facenet.tflite)" -eq 45681624
+          ls -l assets/models
+
+      - name: minSdk 26 ve özne ayırma modeli
+        run: |
+          for f in android/app/build.gradle.kts android/app/build.gradle; do
+            if [ -f "$f" ]; then
+              sed -i -E 's/^(\s*)minSdk(Version)?\s*=?\s*.*/\1minSdk = 26/' "$f"
+              grep -n "minSdk" "$f"
+            fi
+          done
+          sed -i 's#</application>#<meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="subject_segment"/></application>#' android/app/src/main/AndroidManifest.xml
+          printf '%s\n' '-keep class org.tensorflow.** { *; }' '-dontwarn org.tensorflow.**' >> android/app/proguard-rules.pro
+
       - run: flutter pub get
 
       - name: Eklentileri de compileSdk 36 yap

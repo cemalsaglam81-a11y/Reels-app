@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:google_mlkit_selfie_segmentation/google_mlkit_selfie_segmentation.dart';
+import 'package:google_mlkit_subject_segmentation/google_mlkit_subject_segmentation.dart';
 import 'looks.dart';
 
 /// Ayar adları, shader'daki sırayla.
@@ -18,14 +19,27 @@ class Edit {
   Edit();
   final Map<String, double> v = {for (final k in paramKeys) k: k == 'lutAmount' ? 100 : 0};
   int lut = 0;
+  int cut = 0; // arka plan: 0 asıl, sonrası cutColors sırasıyla
 
   void copyFrom(Edit o) {
     v.addAll(o.v);
     lut = o.lut;
+    cut = o.cut;
   }
 
-  bool get changed => lut != 0 || v.entries.any((e) => e.key != 'lutAmount' && e.value != 0);
+  bool get needsMask => cut != 0 || v['blur']! > 0;
+
+  bool get changed => lut != 0 || cut != 0 || v.entries.any((e) => e.key != 'lutAmount' && e.value != 0);
 }
+
+/// Arka plan seçenekleri: ad ve kırmızı, yeşil, mavi, saydamlık.
+const cutColors = <(String, List<double>)>[
+  ('Asıl', [0, 0, 0, 0]),
+  ('Saydam', [0, 0, 0, 0]),
+  ('Siyah', [0, 0, 0, 1]),
+  ('Beyaz', [1, 1, 1, 1]),
+  ('Kırmızı', [0.8, 0.05, 0.08, 1]),
+];
 
 /// Fotoğrafı açar; uzun kenarı [maxSide] ile sınırlar ve döndürür.
 Future<ui.Image> loadImage(String path, int turns, int maxSide) async {
@@ -118,30 +132,48 @@ class Source {
     return Source._(img, small(180, 2), small(480, 5));
   }
 
-  /// Kişiyi arka plandan ayırır. Kişi bulunamazsa false döner.
-  Future<bool> findPerson() async {
+  /// Özneyi (insan, hayvan, nesne) arka plandan ayırır. Bulunamazsa false döner.
+  Future<bool> findSubject() async {
     if (mask != null) return true;
-    final small = _scaled(img, max(1, img.width ~/ 2), max(1, img.height ~/ 2), 0);
-    final png = await small.toByteData(format: ui.ImageByteFormat.png);
-    small.dispose();
     final temp = File('${Directory.systemTemp.path}/maske.png');
+    final png = await img.toByteData(format: ui.ImageByteFormat.png);
     await temp.writeAsBytes(png!.buffer.asUint8List(), flush: true);
-    final segmenter = SelfieSegmenter(mode: SegmenterMode.single);
-    final m = await segmenter.processImage(InputImage.fromFilePath(temp.path));
-    await segmenter.close();
-    if (m == null) return false;
-    final data = Uint8List(m.width * m.height * 4);
-    var sum = 0.0;
-    for (var i = 0; i < m.width * m.height; i++) {
-      final c = m.confidences[i];
-      sum += c;
-      data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = (c * 255).round();
+    final input = InputImage.fromFilePath(temp.path);
+    var w = img.width, h = img.height;
+    List<double>? values;
+    final subject = SubjectSegmenter(
+        options: SubjectSegmenterOptions(
+            enableForegroundBitmap: false,
+            enableForegroundConfidenceMask: true,
+            enableMultipleSubjects: SubjectResultOptions(
+                enableConfidenceMask: false, enableSubjectBitmap: false)));
+    try {
+      values = (await subject.processImage(input)).foregroundConfidenceMask;
+    } catch (_) {
+      // Model henüz inmediyse kişi ayırıcıya düş.
+    } finally {
+      await subject.close();
+    }
+    if (values == null || values.length != w * h || !_enough(values)) {
+      final person = SelfieSegmenter(mode: SegmenterMode.single);
+      final m = await person.processImage(input);
+      await person.close();
+      if (m == null || !_enough(m.confidences)) return false;
+      w = m.width;
+      h = m.height;
+      values = m.confidences;
+    }
+    final data = Uint8List(w * h * 4);
+    for (var i = 0; i < w * h; i++) {
+      data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = (values[i] * 255).round();
       data[i * 4 + 3] = 255;
     }
-    if (sum / (m.width * m.height) < 0.01) return false;
-    mask = await imageFromRgba(data, m.width, m.height);
+    mask = await imageFromRgba(data, w, h);
     return true;
   }
+
+  static bool _enough(List<double> v) =>
+      v.isNotEmpty && v.fold(0.0, (s, x) => s + x) / v.length >= 0.005;
 
   ui.Image render(Edit e, {int? width, int? height}) {
     final w = width ?? img.width, h = height ?? img.height;
@@ -153,6 +185,11 @@ class Source {
     }
     for (final k in paramKeys) {
       shader.setFloat(i++, k == 'blur' && mask == null ? 0 : e.v[k]!);
+    }
+    final cut = mask == null ? 0 : e.cut;
+    shader.setFloat(i++, cut == 0 ? 0 : 1);
+    for (final x in cutColors[cut].$2) {
+      shader.setFloat(i++, x);
     }
     shader
       ..setImageSampler(0, img)
