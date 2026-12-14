@@ -5,6 +5,7 @@ import 'package:reels_app/cluster.dart';
 import 'package:reels_app/inpaint.dart';
 import 'package:reels_app/looks.dart';
 import 'package:reels_app/render.dart';
+import 'package:reels_app/shot.dart';
 
 Future<List<int>> center(ui.Image img) async {
   final d = (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!;
@@ -72,5 +73,19 @@ void main() {
     final img = await imageFromRgba(Uint8List(64 * 48 * 4), 64, 48);
     final big = enlarge(img, 3840);
     expect([big.width, big.height], [3840, 2880]);
+  });
+
+  test('17 kareden en net 10 tanesi seçilir ve sıralanır', () {
+    final list = [
+      for (var i = 0; i < 17; i++)
+        Shot('$i')
+          ..detail = (i + 1) * 10.0
+          ..light = 1
+    ];
+    rank(list);
+    expect(list.where((s) => s.selected).length, 10);
+    expect(list.first.path, '16');
+    expect((list.first.score * 100).round(), 100);
+    expect(list.take(10).every((s) => s.selected), true);
   });
 }

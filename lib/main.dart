@@ -30,7 +30,8 @@ class _HomeState extends State<Home> {
   List<Shot> shots = [];
   bool busy = false;
   bool stop = false;
-  Kind? view; // null: tümü
+  Kind? view; // null: tür süzgeci yok
+  bool top10 = false;
   String status = '';
 
   List<Shot> get chosen => shots.where((s) => s.selected).toList();
@@ -128,7 +129,8 @@ class _HomeState extends State<Home> {
       shots = all;
       busy = false;
       view = null;
-      status = '${all.length} fotoğraf • ${chosen.length} seçili'
+      top10 = true;
+      status = '${all.length} fotoğraftan en iyi ${chosen.length} kare seçildi'
           '${failed > 0 ? ' • $failed açılamadı\n$error' : ''}';
     });
   }
@@ -136,12 +138,22 @@ class _HomeState extends State<Home> {
   /// Yalnızca bu türün en iyi 30 karesini seçili bırakır.
   void show(Kind? kind) => setState(() {
         view = kind;
+        top10 = false;
         if (kind == null) return;
         final top = best(shots, kind).toSet();
         for (final s in shots) {
           s.selected = top.contains(s);
         }
         status = '${_kinds[kind]}: en iyi ${top.length} kare seçildi';
+      });
+
+  void showTop() => setState(() {
+        view = null;
+        top10 = true;
+        for (var i = 0; i < shots.length; i++) {
+          shots[i].selected = i < 10;
+        }
+        status = 'En iyi ${chosen.length} kare seçildi';
       });
 
   Future<void> remove() async {
@@ -258,8 +270,14 @@ class _HomeState extends State<Home> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
-              child: Text('${(s.score * 100).round()}',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              // Sıra numarası (tüm fotoğraflar içinde) ve 100 üzerinden puan.
+              child: Text.rich(TextSpan(
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                  children: [
+                    TextSpan(
+                        text: '#${shots.indexOf(s) + 1}  ', style: const TextStyle(color: kRed)),
+                    TextSpan(text: '${(s.score * 100).round()} puan'),
+                  ])),
             ),
           ),
           // Köşedeki daireye dokununca seçime girer ya da çıkar.
@@ -286,7 +304,11 @@ class _HomeState extends State<Home> {
   @override
   Widget build(BuildContext context) {
     final count = chosen.length;
-    final list = view == null ? shots : best(shots, view!);
+    final list = view != null
+        ? best(shots, view!)
+        : top10
+            ? shots.take(10).toList()
+            : shots;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
@@ -347,6 +369,12 @@ class _HomeState extends State<Home> {
           ],
           if (shots.isNotEmpty)
             Wrap(spacing: 6, alignment: WrapAlignment.center, children: [
+              ChoiceChip(
+                  showCheckmark: false,
+                  selectedColor: kRed,
+                  label: Text('En iyi ${shots.length < 10 ? shots.length : 10}'),
+                  selected: top10,
+                  onSelected: busy ? null : (_) => showTop()),
               for (final k in <Kind?>[null, ...Kind.values])
                 ChoiceChip(
                     showCheckmark: false,
@@ -354,7 +382,7 @@ class _HomeState extends State<Home> {
                     label: Text(k == null
                         ? 'Tümü ${shots.length}'
                         : '${_kinds[k]} ${best(shots, k).length}'),
-                    selected: view == k,
+                    selected: !top10 && view == k,
                     onSelected: busy ? null : (_) => show(k)),
             ]),
           Expanded(

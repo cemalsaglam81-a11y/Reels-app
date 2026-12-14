@@ -29,6 +29,7 @@ class Shot {
   double detail = 0; // ham netlik değeri
   double sharp = 0; // gruptaki en nete göre 0-1
   double score = 0;
+  double light = 0; // pozlama kalitesi 0-1
   bool closed = false;
   bool selected = false;
   int turns = 0; // saat yönünde çeyrek dönüş
@@ -112,6 +113,7 @@ Future<void> analyze(Shot s, FaceDetector detector, ImageLabeler labeler) async 
   }
 
   s.faces = faces.length;
+  s.light = exposureQuality(px);
   if (faces.isNotEmpty) {
     s.kind = Kind.face;
   } else {
@@ -159,28 +161,42 @@ double _laplacian(List<int> p, int w, int h, ui.Rect r) {
   return sq / n - mean * mean;
 }
 
-/// Puanlar, sıralar; yüz, hayvan ve nesnede ayrı ayrı en iyi [count] kareyi seçer.
-void rank(List<Shot> list, {int count = 30}) {
+/// Ne çok karanlık ne patlamış bir kare 1'e yaklaşır. [rgba] ham piksellerdir.
+double exposureQuality(List<int> rgba) {
+  var sum = 0.0;
+  var n = 0, clipped = 0;
+  for (var i = 0; i + 2 < rgba.length; i += 64) {
+    final v = (rgba[i] * 3 + rgba[i + 1] * 6 + rgba[i + 2]) / 10;
+    sum += v;
+    if (v < 6 || v > 249) clipped++;
+    n++;
+  }
+  if (n == 0) return 0;
+  final off = (sum / n - 118).abs() / 137;
+  return (1 - off * 0.8 - clipped / n * 1.5).clamp(0.0, 1.0);
+}
+
+/// 100 üzerinden puanlar, en iyiden sıralar ve ilk [count] kareyi seçer.
+/// Gözü kapalı ya da bulanık kareler puan kaybeder.
+void rank(List<Shot> list, {int count = 10}) {
   for (final kind in Kind.values) {
     final group = list.where((s) => s.kind == kind).toList();
     final top = group.fold(0.0, (m, s) => max(m, s.detail));
     for (final s in group) {
       s.sharp = top == 0 ? 0 : sqrt(s.detail / top);
-      s.score = s.faces > 0 ? 0.45 * s.sharp + 0.4 * s.eyes + 0.15 * s.smile : 0.6 * s.sharp;
-      s.selected = false;
+      var score = s.faces > 0
+          ? 0.45 * s.sharp + 0.25 * s.eyes + 0.1 * s.smile + 0.2 * s.light
+          : 0.7 * s.sharp + 0.3 * s.light;
+      if (s.closed || s.sharp < 0.45) score *= 0.6;
+      s.score = score;
     }
   }
   list.sort((a, b) => b.score.compareTo(a.score));
-  for (final kind in Kind.values) {
-    for (final s in best(list, kind, count)) {
-      s.selected = true;
-    }
+  for (var i = 0; i < list.length; i++) {
+    list[i].selected = i < count;
   }
 }
 
-/// Bir türün en iyi kareleri: önce gözü açık ve net olanlar. [list] puana göre sıralı olmalı.
-List<Shot> best(List<Shot> list, Kind kind, [int count = 30]) {
-  final group = list.where((s) => s.kind == kind);
-  bool good(Shot s) => !s.closed && s.sharp >= 0.45;
-  return [...group.where(good), ...group.where((s) => !good(s))].take(count).toList();
-}
+/// Bir türün en iyi kareleri. [list] puana göre sıralı olmalı.
+List<Shot> best(List<Shot> list, Kind kind, [int count = 30]) =>
+    list.where((s) => s.kind == kind).take(count).toList();

@@ -119,6 +119,7 @@ class _ViewerState extends State<Viewer> {
                     onSelected: (v) => setState(() => s.selected = v)),
               ]),
               bar('Netlik', s.sharp),
+              bar('Işık', s.light),
               if (s.faces > 0) bar('Gözler açık', s.eyes),
               if (s.faces > 0) bar('Gülümseme', s.smile),
             ]),
