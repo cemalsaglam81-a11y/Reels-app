@@ -121,7 +121,7 @@ class _FoldersState extends State<Folders> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Klasörler'), actions: [
+      appBar: AppBar(title: const Text('Ayıklama'), actions: [
         IconButton(
             tooltip: 'Tüm klasörleri kaydet',
             icon: const Icon(Icons.download),

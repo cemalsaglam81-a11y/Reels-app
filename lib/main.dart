@@ -10,6 +10,7 @@ import 'folders.dart';
 import 'shot.dart';
 import 'theme.dart';
 import 'viewer.dart';
+import 'widgets.dart';
 
 void main() => runApp(MaterialApp(
     title: 'CemoXframe',
@@ -264,22 +265,24 @@ class _HomeState extends State<Home> {
             RotatedBox(
                 quarterTurns: s.turns,
                 child: Image.file(File(s.path), fit: BoxFit.cover, cacheWidth: 360)),
+          const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 62,
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, Color(0xE6000000)])))),
+          // Sıra numarası (tüm fotoğraflar içinde) ve 100 üzerinden puan.
           Positioned(
-            left: 6,
-            bottom: 6,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
-              // Sıra numarası (tüm fotoğraflar içinde) ve 100 üzerinden puan.
-              child: Text.rich(TextSpan(
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-                  children: [
-                    TextSpan(
-                        text: '#${shots.indexOf(s) + 1}  ', style: const TextStyle(color: kRed)),
-                    TextSpan(text: '${(s.score * 100).round()} puan'),
-                  ])),
-            ),
-          ),
+              left: 8,
+              bottom: 9,
+              child: Text('#${shots.indexOf(s) + 1}',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
+          Positioned(right: 6, bottom: 6, child: ScoreRing(s.score)),
           // Köşedeki daireye dokununca seçime girer ya da çıkar.
           Positioned(
               top: 0,
@@ -328,13 +331,6 @@ class _HomeState extends State<Home> {
         actions: [
           if (shots.isNotEmpty) ...[
             IconButton(
-                tooltip: 'Klasörle',
-                icon: const Icon(Icons.folder_copy_outlined),
-                onPressed: busy
-                    ? null
-                    : () => Navigator.push(
-                        context, MaterialPageRoute(builder: (_) => Folders(shots: shots)))),
-            IconButton(
                 tooltip: 'Seçimi temizle / tümünü seç',
                 icon: const Icon(Icons.select_all),
                 onPressed: busy
@@ -352,7 +348,9 @@ class _HomeState extends State<Home> {
           ],
         ],
       ),
-      body: SafeArea(
+      body: DecoratedBox(
+        decoration: kBackdrop,
+        child: SafeArea(
         child: Column(children: [
           if (status.isNotEmpty)
             Padding(
@@ -387,16 +385,7 @@ class _HomeState extends State<Home> {
             ]),
           Expanded(
             child: shots.isEmpty
-                ? Center(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      ClipRRect(
-                          borderRadius: BorderRadius.circular(32),
-                          child: Image.asset('assets/logo.png', width: 170)),
-                      const SizedBox(height: 20),
-                      const Text('Fotoğraflarını seç, en iyi kareleri bulayım',
-                          style: TextStyle(color: kMute)),
-                    ]),
-                  )
+                ? const EmptyState()
                 : GridView.builder(
                     padding: const EdgeInsets.all(10),
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -409,46 +398,49 @@ class _HomeState extends State<Home> {
                   ),
           ),
           const Padding(
-            padding: EdgeInsets.only(top: 6),
+            padding: EdgeInsets.only(top: 6, bottom: 8),
             child: Text('By Cemal Sağlam',
-                style: TextStyle(color: kSilver, letterSpacing: 2, fontStyle: FontStyle.italic)),
+                style: TextStyle(
+                    color: kSilver, fontSize: 13, letterSpacing: 3, fontStyle: FontStyle.italic)),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-            child: Column(children: [
+          ActionPanel(children: [
+            Row(children: [
+              ActionTile(
+                  icon: Icons.add_photo_alternate_outlined,
+                  label: 'Fotoğraf seç',
+                  onTap: busy ? null : pick),
+              ActionTile(
+                  icon: Icons.photo_library_outlined,
+                  label: 'Albüm',
+                  onTap: busy ? null : pickAlbum),
+              ActionTile(
+                  icon: Icons.auto_awesome_mosaic_outlined,
+                  label: 'Ayıklama',
+                  onTap: busy || shots.isEmpty
+                      ? null
+                      : () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => Folders(shots: shots)))),
+            ]),
+            if (shots.isNotEmpty) ...[
+              const SizedBox(height: 8),
               Row(children: [
                 Expanded(
-                    child: FilledButton.icon(
-                        onPressed: busy ? null : pick,
-                        icon: const Icon(Icons.add_photo_alternate_outlined),
-                        label: const Text('Fotoğraf seç'))),
+                    child: GradientButton(
+                        icon: Icons.tune,
+                        label: 'Düzenle $count',
+                        onTap: busy || count == 0 ? null : () => openEditor(chosen))),
                 const SizedBox(width: 8),
                 Expanded(
                     child: OutlinedButton.icon(
-                        onPressed: busy ? null : pickAlbum,
-                        icon: const Icon(Icons.photo_library_outlined),
-                        label: const Text('Albümden ekle'))),
+                        onPressed: busy || count == 0 ? null : saveAll,
+                        icon: const Icon(Icons.download),
+                        label: Text('4K kaydet $count'))),
               ]),
-              if (shots.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Row(children: [
-                  Expanded(
-                      child: FilledButton.icon(
-                          onPressed: busy || count == 0 ? null : () => openEditor(chosen),
-                          icon: const Icon(Icons.tune),
-                          label: Text('Düzenle $count'))),
-                  const SizedBox(width: 8),
-                  Expanded(
-                      child: OutlinedButton.icon(
-                          onPressed: busy || count == 0 ? null : saveAll,
-                          icon: const Icon(Icons.download),
-                          label: Text('4K kaydet $count'))),
-                ]),
-              ],
-            ]),
-          ),
+            ],
+          ]),
         ]),
-      ),
+      )),
     );
   }
 }
+
