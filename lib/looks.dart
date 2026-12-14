@@ -43,6 +43,7 @@ final looks = <Look>[
   Look('Şeftali', (c) => _split(_lift(_sat(c, .9), .04, .95), [.05, .0, .02], [.07, .02, -.02])),
   Look('Turkuaz', (c) => _split(_curve(c, .3), [-.08, .05, .06], [.02, .0, -.02])),
   Look('Kırmızı gece', (c) => _split(_curve(_gain(c, 1.06, .95, .95), .45), [.08, -.03, -.02], [.05, -.01, -.02])),
+  Look('Gün batımı', (c) => _split(_sat(_curve(_gain(c, 1.07, .98, .9), .3), 1.08), [.04, -.02, .07], [.09, .01, -.07])),
   Look('Mat', (c) => _lift(_sat(c, .85), .1, .82)),
   Look('Retro', (c) => _split(_lift(_sat(c, .75), .07, .88), [.0, .04, .06], [.08, .05, -.08])),
   Look('S/B klasik', (c) => _gray(_s(_lum(c), .35))),
