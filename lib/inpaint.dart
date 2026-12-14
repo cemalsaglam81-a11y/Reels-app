@@ -99,7 +99,8 @@ void _fill(Float32List img, Uint8List hole, int w, int h) {
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {
         if (hole[y * w + x] == 0) continue;
-        final s = (min(y ~/ 2, sh - 1) * sw + min(x ~/ 2, sw - 1)) * 3;
+        final sy = min(y ~/ 2, sh - 1), sx = min(x ~/ 2, sw - 1);
+        final s = (sy * sw + sx) * 3;
         for (var c = 0; c < 3; c++) {
           img[(y * w + x) * 3 + c] = small[s + c];
         }
