@@ -66,6 +66,9 @@ jobs:
           sed -i 's#</application>#<meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="subject_segment"/></application>#' android/app/src/main/AndroidManifest.xml
           printf '%s\n' '-keep class org.tensorflow.** { *; }' '-dontwarn org.tensorflow.**' >> android/app/proguard-rules.pro
 
+      # tflite eklentisi Java 11, Kotlin 17 hedefliyor; uyumsuzluk yalnızca uyarı olsun
+      - run: echo 'kotlin.jvm.target.validation.mode=warning' >> android/gradle.properties
+
       - run: flutter pub get
 
       - name: Eklentileri de compileSdk 36 yap
