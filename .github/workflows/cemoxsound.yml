@@ -1,0 +1,55 @@
+name: CemoXsound APK
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Android klasörünü oluştur
+        run: |
+          flutter create --platforms=android --org com.cemox --project-name cemoxsound .
+          rm -f test/widget_test.dart
+
+      - name: Uygulama adı, logo ve ses kodu
+        run: |
+          cp -r branding/mipmap-* android/app/src/main/res/
+          sed -i 's/android:label="[^"]*"/android:label="CemoXsound"/' android/app/src/main/AndroidManifest.xml
+          cp native/MainActivity.kt android/app/src/main/kotlin/com/cemox/cemoxsound/MainActivity.kt
+          for f in android/app/build.gradle.kts android/app/build.gradle; do
+            if [ -f "$f" ]; then
+              sed -i -E 's/^(\s*)minSdk(Version)?\s*=?\s*.*/\1minSdk = 29/' "$f"
+              sed -i -E 's/^(\s*)compileSdk(Version)?\s*=?\s*.*/\1compileSdk = 36/' "$f"
+            fi
+          done
+          printf '%s\n' '-keep class com.k2fsa.** { *; }' >> android/app/proguard-rules.pro
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+
+      - name: Gürültü temizleme modeli (DPDFNet 48 kHz)
+        run: |
+          mkdir -p assets/models
+          curl -fL --retry 3 -o assets/models/dpdfnet2_48khz_hr.onnx https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/dpdfnet2_48khz_hr.onnx
+          test "$(stat -c %s assets/models/dpdfnet2_48khz_hr.onnx)" -eq 10596848
+
+      - run: flutter pub get
+      - run: flutter test test/dsp_test.dart
+      - run: flutter build apk --release --target-platform android-arm64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cemoxsound-apk
+          path: build/app/outputs/flutter-apk/app-release.apk

@@ -1,0 +1,26 @@
+name: cemoxsound
+description: CemoXsound - video sesini temizleme ve iyilestirme
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  file_picker: ^8.1.2
+  sherpa_onnx: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+dependency_overrides:
+  flutter_plugin_android_lifecycle: 2.0.28
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
+    - assets/models/
